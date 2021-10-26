@@ -9,5 +9,5 @@
 ### Project Information
 * Django Admin Panel
 http://34.131.89.202:5000/admin/
-**user : tejas
-**passsword: tanishmunjal
+*user : tejas
+*passsword: tanishmunjal
