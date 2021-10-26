@@ -14,10 +14,8 @@ http://34.131.89.202:5000/admin/
 
 
 ### To Start the virtualenv in terminal
-* in terminal
-* cd bms
+*cd bms
 source bmsenv/bin/activate
-* cd src
-* python manage.py runserver 0.0.0.0:5000
-*user : tejas
-*passsword: tanishmunjal
+*cd src
+*python manage.py runserver 0.0.0.0:5000
+
