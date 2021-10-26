@@ -110,16 +110,16 @@ class Sales(models.Model):
     ('₹', 'INR'),
     ('$', 'USD'),
     ]
-    Category = [
-    ('Vegetables', 'Vegetables'),
-    ('Industrial', 'Industrial'),
-    ]
+    #Category = [
+   # ('Vegetables', 'Vegetables'),
+   # ('Industrial', 'Industrial'),
+    #]
     title = models.CharField(null=True, blank=True, max_length=100)
     description = models.TextField(null=True, blank=True)
     quantity = models.FloatField(null=True, blank=True)
     price = models.FloatField(null=True, blank=True)
     currency = models.CharField(choices=CURRENCY, default='R', max_length=100)
-    Category = models.CharField(choices=Category,blank=True, default='R', max_length=100)
+    #Category = models.CharField(choices=Category,blank=True, default='R', max_length=100)
 
     #Related Fields
     invoice = models.ForeignKey(Invoice, blank=True, null=True, on_delete=models.CASCADE)
@@ -135,16 +135,16 @@ class Inventory(models.Model):
     ('₹', 'INR'),
     ('$', 'USD'),
     ]
-    Category = [
-    ('Vegetables', 'Vegetables'),
-    ('Industrial', 'Industrial'),
-    ]
+   # Category = [
+    #('Vegetables', 'Vegetables'),
+  #  ('Industrial', 'Industrial'),
+  #  ]
     title = models.CharField(null=True, blank=True, max_length=100)
     description = models.TextField(null=True, blank=True)
     quantity = models.FloatField(null=True, blank=True)
     price = models.FloatField(null=True, blank=True)
     currency = models.CharField(choices=CURRENCY, default='R', max_length=100)
-    Category = models.CharField(choices=Category,blank=True, default='R', max_length=100)
+    Category = models.CharField(null=True, blank=True, max_length=100)
 
     #Related Fields
     invoice = models.ForeignKey(Invoice, blank=True, null=True, on_delete=models.CASCADE)
