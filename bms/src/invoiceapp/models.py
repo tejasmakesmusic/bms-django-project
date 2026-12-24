@@ -1,177 +1,124 @@
-from django.db import models
-from django.template.defaultfilters import slugify
-from django.utils import timezone
 from uuid import uuid4
-from django.contrib.auth.models import User
 
-# Create your models here.
-class Client(models.Model):
+from django.db import models
+from django.utils import timezone
+from django.utils.text import slugify
 
-    state = [
-    ('New Delhi', 'New Delhi'),
-    ('Bihar', 'Bihar'),
-    ('UP', 'UP'),
-    ('Dwarka Mor', 'Dwarka Mor'),
-    ]
-
-    #Basic Fields.
-    clientName = models.CharField(null=True, blank=True, max_length=200)
-    addressLine1 = models.CharField(null=True, blank=True, max_length=200)
-    state = models.CharField(choices=state, blank=True, max_length=100)
-    postalCode = models.CharField(null=True, blank=True, max_length=10)
-    phoneNumber = models.CharField(null=True, blank=True, max_length=100)
-    emailAddress = models.CharField(null=True, blank=True, max_length=100)
-    gstnumber = models.CharField(null=True, blank=True, max_length=100)
+CURRENCIES = [("₹", "INR"), ("$", "USD")]
+CATEGORIES = [("Vegetables", "Vegetables"), ("Industrial", "Industrial")]
 
 
-    #Utility fields
-    uniqueId = models.CharField(null=True, blank=True, max_length=100)
-    slug = models.SlugField(max_length=500, unique=True, blank=True, null=True)
-    date_created = models.DateTimeField(blank=True, null=True)
-    last_updated = models.DateTimeField(blank=True, null=True)
+class Record(models.Model):
+    """Gives every record a short ID, a web-friendly name and timestamps."""
 
+    uniqueId = models.CharField(max_length=100, null=True, blank=True, editable=False)
+    slug = models.SlugField(max_length=500, unique=True, null=True, blank=True, editable=False)
+    date_created = models.DateTimeField(null=True, blank=True, editable=False)
+    last_updated = models.DateTimeField(null=True, blank=True, editable=False)
 
-    def __str__(self):
-        return '{} {} {}'.format(self.clientName, self.state, self.uniqueId)
+    class Meta:
+        abstract = True
 
-
-    def get_absolute_url(self):
-        return reverse('client-detail', kwargs={'slug': self.slug})
-
+    def slug_text(self):
+        raise NotImplementedError
 
     def save(self, *args, **kwargs):
-        if self.date_created is None:
-            self.date_created = timezone.localtime(timezone.now())
-        if self.uniqueId is None:
-            self.uniqueId = str(uuid4()).split('-')[4]
-            self.slug = slugify('{} {} {}'.format(self.clientName, self.state, self.uniqueId))
-
-        self.slug = slugify('{} {} {}'.format(self.clientName, self.state, self.uniqueId))
-        self.last_updated = timezone.localtime(timezone.now())
-
-        super(Client, self).save(*args, **kwargs)
-        
+        now = timezone.now()
+        self.date_created = self.date_created or now
+        self.last_updated = now
+        self.uniqueId = self.uniqueId or uuid4().hex[:12]
+        self.slug = slugify(f"{self.slug_text()} {self.uniqueId}")
+        super().save(*args, **kwargs)
 
 
-class Invoice(models.Model):
-    TERMS = [
-    ('14 days', '14 days'),
-    ('30 days', '30 days'),
-    ('60 days', '60 days'),
+class Client(Record):
+    STATES = [
+        ("New Delhi", "New Delhi"),
+        ("Haryana", "Haryana"),
+        ("Bihar", "Bihar"),
+        ("UP", "Uttar Pradesh"),
     ]
 
+    clientName = models.CharField("name", max_length=200, null=True)
+    addressLine1 = models.CharField("address", max_length=200, null=True, blank=True)
+    state = models.CharField(choices=STATES, max_length=100, blank=True)
+    postalCode = models.CharField("postal code", max_length=10, null=True, blank=True)
+    phoneNumber = models.CharField("phone", max_length=100, null=True, blank=True)
+    emailAddress = models.EmailField("email", max_length=100, null=True, blank=True)
+    gstnumber = models.CharField("GST number", max_length=100, null=True, blank=True)
+
+    def __str__(self):
+        return self.clientName or f"Client {self.uniqueId}"
+
+    def slug_text(self):
+        return f"{self.clientName} {self.state}"
+
+
+class Invoice(Record):
+    TERMS = [("14 days", "14 days"), ("30 days", "30 days"), ("60 days", "60 days")]
     STATUS = [
-    ('CURRENT', 'CURRENT'),
-    ('EMAIL_SENT', 'EMAIL_SENT'),
-    ('OVERDUE', 'OVERDUE'),
-    ('PAID', 'PAID'),
+        ("CURRENT", "Current"),
+        ("EMAIL_SENT", "Email sent"),
+        ("OVERDUE", "Overdue"),
+        ("PAID", "Paid"),
     ]
 
-    title = models.CharField(null=True, blank=True, max_length=100)
-    number = models.CharField(null=True, blank=True, max_length=100)
-    dueDate = models.DateField(null=True, blank=True)
-    paymentTerms = models.CharField(choices=TERMS, default='14 days', max_length=100)
-    status = models.CharField(choices=STATUS, default='CURRENT', max_length=100)
+    title = models.CharField(max_length=100, null=True, blank=True)
+    number = models.CharField(max_length=100, null=True)
+    dueDate = models.DateField("due date", null=True, blank=True)
+    paymentTerms = models.CharField("payment terms", choices=TERMS, default="14 days", max_length=100)
+    status = models.CharField(choices=STATUS, default="CURRENT", max_length=100)
     notes = models.TextField(null=True, blank=True)
-
-    #RELATED fields
-    client = models.ForeignKey(Client, blank=True, null=True, on_delete=models.SET_NULL)
-
-    #Utility fields
-    uniqueId = models.CharField(null=True, blank=True, max_length=100)
-    slug = models.SlugField(max_length=500, unique=True, blank=True, null=True)
-    date_created = models.DateTimeField(blank=True, null=True)
-    last_updated = models.DateTimeField(blank=True, null=True)
-
+    client = models.ForeignKey(Client, null=True, blank=True, on_delete=models.SET_NULL)
 
     def __str__(self):
-        return '{} {}'.format(self.number, self.uniqueId)
+        return self.number or f"Invoice {self.uniqueId}"
+
+    def slug_text(self):
+        return self.number
+
+    def totals(self):
+        """Total per currency, for example {"₹": 1200.0}. Currencies are never added together."""
+        totals = {}
+        for line in self.sales_set.all():
+            totals[line.currency] = totals.get(line.currency, 0) + line.amount
+        return totals
 
 
-    def get_absolute_url(self):
-        return reverse('invoice-detail', kwargs={'slug': self.slug})
-
-
-    def save(self, *args, **kwargs):
-        if self.date_created is None:
-            self.date_created = timezone.localtime(timezone.now())
-        if self.uniqueId is None:
-            self.uniqueId = str(uuid4()).split('-')[4]
-            self.slug = slugify('{} {}'.format(self.number, self.uniqueId))
-
-        self.slug = slugify('{} {}'.format(self.number, self.uniqueId))
-        self.last_updated = timezone.localtime(timezone.now())
-
-        super(Invoice, self).save(*args, **kwargs)
-        
-
-class Sales(models.Model):
-    CURRENCY = [
-    ('₹', 'INR'),
-    ('$', 'USD'),
-    ]
-    Category = [
-    ('Vegetables', 'Vegetables'),
-    ('Industrial', 'Industrial'),
-    ]
-    title = models.CharField(null=True, blank=True, max_length=100)
+class Item(Record):
+    title = models.CharField(max_length=100, null=True)
     description = models.TextField(null=True, blank=True)
     quantity = models.FloatField(null=True, blank=True)
     price = models.FloatField(null=True, blank=True)
-    currency = models.CharField(choices=CURRENCY, default='R', max_length=100)
-    Category = models.CharField(choices=Category,blank=True, default='R', max_length=100)
+    currency = models.CharField(choices=CURRENCIES, default="₹", max_length=100)
+    Category = models.CharField("category", choices=CATEGORIES, max_length=100, blank=True)
+    invoice = models.ForeignKey(Invoice, null=True, blank=True, on_delete=models.CASCADE)
 
-    #Related Fields
-    invoice = models.ForeignKey(Invoice, blank=True, null=True, on_delete=models.CASCADE)
-
-    #Utility fields
-    uniqueId = models.CharField(null=True, blank=True, max_length=100)
-    slug = models.SlugField(max_length=500, unique=True, blank=True, null=True)
-    date_created = models.DateTimeField(blank=True, null=True)
-    last_updated = models.DateTimeField(blank=True, null=True)        
-
-class Inventory(models.Model):
-    CURRENCY = [
-    ('₹', 'INR'),
-    ('$', 'USD'),
-    ]
-    Category = [
-    ('Vegetables', 'Vegetables'),
-    ('Industrial', 'Industrial'),
-    ]
-    title = models.CharField(null=True, blank=True, max_length=100)
-    description = models.TextField(null=True, blank=True)
-    quantity = models.FloatField(null=True, blank=True)
-    price = models.FloatField(null=True, blank=True)
-    currency = models.CharField(choices=CURRENCY, default='R', max_length=100)
-    Category = models.CharField(choices=Category,blank=True, default='R', max_length=100)
-
-    #Related Fields
-    invoice = models.ForeignKey(Invoice, blank=True, null=True, on_delete=models.CASCADE)
-
-    #Utility fields
-    uniqueId = models.CharField(null=True, blank=True, max_length=100)
-    slug = models.SlugField(max_length=500, unique=True, blank=True, null=True)
-    date_created = models.DateTimeField(blank=True, null=True)
-    last_updated = models.DateTimeField(blank=True, null=True)
-    
+    class Meta:
+        abstract = True
 
     def __str__(self):
-        return '{} {}'.format(self.title, self.uniqueId)
+        return self.title or f"Item {self.uniqueId}"
+
+    def slug_text(self):
+        return self.title
+
+    @property
+    def amount(self):
+        return (self.quantity or 0) * (self.price or 0)
 
 
-    def get_absolute_url(self):
-        return reverse('inventroy-detail', kwargs={'slug': self.slug})
+class Sales(Item):
+    """One line on an invoice."""
+
+    class Meta:
+        verbose_name = "sale"
+        verbose_name_plural = "sales"
 
 
-    def save(self, *args, **kwargs):
-        if self.date_created is None:
-            self.date_created = timezone.localtime(timezone.now())
-        if self.uniqueId is None:
-            self.uniqueId = str(uuid4()).split('-')[4]
-            self.slug = slugify('{} {}'.format(self.title, self.uniqueId))
+class Inventory(Item):
+    """Something in stock."""
 
-        self.slug = slugify('{} {}'.format(self.title, self.uniqueId))
-        self.last_updated = timezone.localtime(timezone.now())
-
-        super(inventory, self).save(*args, **kwargs)
+    class Meta:
+        verbose_name = "inventory item"
+        verbose_name_plural = "inventory"
