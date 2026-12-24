@@ -68,3 +68,7 @@ bms/src/
 ## About
 
 Started in 2021 and tidied up in 2026 so that anyone can run it. It's a small project to learn from or build on, not accounting software.
+
+## Licence
+
+[MIT](LICENSE). Use it for anything, as long as you keep the copyright notice.
